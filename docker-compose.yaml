@@ -1,0 +1,102 @@
+services:
+  db:
+  image: mariadb:11
+  container_name: nextcloud-db
+  restart: unless-stopped
+  command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+  environment:
+    - MYSQL_ROOT_PASSWORD=${MYSQL_ROOTPW}
+    - MYSQL_DATABASE=nextcloud
+    - MYSQL_USER=nextcloud
+    - MYSQL_PASSWORD=${MYSQL_PW}
+  volumes:
+    - db_data:/var/lib/mysql
+
+nextcloud:
+  image: nextcloud:29
+  container_name: nextcloud-app
+  services:
+  db:
+  image: mariadb:11
+  container_name: nextcloud-db
+  restart: unless-stopped
+  command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+  environment:
+    - MYSQL_ROOT_PASSWORD=${MYSQL_ROOTPW}
+    - MYSQL_DATABASE=nextcloud
+    - MYSQL_USER=nextcloud
+    - MYSQL_PASSWORD=${MYSQL_PW}
+  volumes:
+    - db_data:/var/lib/mysql
+
+nextcloud:
+  image: nextcloud:29
+  container_name: nextcloud-app
+  restart: unless-stopped
+  depends_on:
+    - db
+  environment:
+    - MYSQL_HOST=db
+    - MYSQL_DATABASE=nextcloud
+    - MYSQL_USER=nextcloud
+    - MYSQL_PASSWORD=${NEXTCLOUD_PW}
+  volumes:
+    - nextcloud_data:/var/www/html
+
+caddy:
+  image: caddy:2
+  container_name: caddy-proxy
+  restart: unless-stopped
+  ports:
+    - "80:80"
+    - "443:443"
+  volumes:
+    - ./caddy/Caddyfile:/etc/caddy/Caddyfile
+    - caddy_data:/data
+    - caddy_config:/config
+  depends_on:
+    - nextcloud
+
+grafana:
+  image: grafana/grafana:latest
+  container_name: grafana
+  restart: unless-stopped
+  volumes:
+    - grafana_data:/var/lib/grafana
+
+prometheus:
+  image: prom/prometheus:latest
+  container_name: prometheus
+  restart: unless-stopped
+  volumes:
+    - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml
+    - prometheus_data:/prometheus
+
+node-exporter:
+  image: prom/node-exporter:latest
+  container_name: node-exporter
+  restart: unless-stopped
+  pid: host
+  volumes:
+    - /:/host:ro,rslave
+  command:
+    - '--path.rootfs=/host'
+
+alertmanager:
+  image: prom/alertmanager
+  container_name: alertmanager
+  restart: unless-stopped
+  ports:
+    - "9093:9093"
+  volumes:
+    - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+
+volumes:
+  db_data:
+  nextcloud_data:
+  caddy_data:
+  caddy_config:
+  grafana_data:
+  prometheus_data:
+

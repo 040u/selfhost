@@ -1,0 +1,8 @@
+.env
+.env.*
+
+grafana_data/
+prometheus_data/
+
+*.log
+
